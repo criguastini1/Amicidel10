@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gli Amici del 10 - Prima Elementare</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fredoka (tondo, allegro e molto leggibile per bambini di 6 anni) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background-color: #FEF9E7; /* Sfondo crema caldo e riposante per gli occhi */
+            background-image: radial-gradient(#FDEBD0 2px, transparent 2px);
+            background-size: 28px 28px;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Effetto pulsante 3D tattile adatto alla LIM */
+        .btn-3d {
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+        .btn-3d:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.2) !important;
+        }
+
+        /* Animazione comparsa oggetti nei contenitori */
+        @keyframes popIn {
+            0% { transform: scale(0.2) rotate(-15deg); opacity: 0; }
+            70% { transform: scale(1.15) rotate(5deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .item-pop {
+            animation: popIn 0.28s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* Animazione leggera oscillazione per feedback errore gentile */
+        @keyframes gentleShake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .shake {
+            animation: gentleShake 0.4s ease-in-out;
+        }
+
+        /* Animazione esultanza vittoria */
+        @keyframes celebratePulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.06); }
+        }
+        .celebrate-pulse {
+            animation: celebratePulse 0.6s ease-in-out 2;
+        }
+
+        /* Canvas coriandoli sopra tutto ma non bloccante ai click */
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800">
+
+    <!-- Canvas per i coriandoli celebrativi -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- BARRA SUPERIORE: Titolo, Modalità, Strumenti Maestra -->
+    <header class="bg-white/95 backdrop-blur-sm border-b-4 border-amber-200 px-3 py-2.5 sm:px-6 shadow-sm sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+            
+            <!-- Logo / Titolo -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white text-2xl sm:text-3xl font-bold shadow-md border-2 border-amber-200">
+                    10
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-bold text-slate-800 leading-tight">Gli Amici del 10</h1>
+                    <p class="text-xs sm:text-sm text-slate-500 font-medium hidden sm:block">Combina i due cestini per formare 10!</p>
+                </div>
+            </div>
+
+            <!-- Selettore Modalità di Gioco -->
+            <div class="flex bg-amber-100/80 p-1.5 rounded-2xl border-2 border-amber-200 gap-1.5 order-3 lg:order-2 w-full lg:w-auto justify-center">
+                <button id="btn-mode-explore" onclick="setMode('explore')" class="flex-1 lg:flex-initial px-3 sm:px-4 py-2 rounded-xl font-bold text-sm sm:text-base transition-all bg-amber-500 text-white shadow">
+                    🏠 Scopri tutti gli Amici
+                </button>
+                <button id="btn-mode-challenge" onclick="setMode('challenge')" class="flex-1 lg:flex-initial px-3 sm:px-4 py-2 rounded-xl font-bold text-sm sm:text-base transition-all text-amber-900 hover:bg-amber-200/60">
+                    🎯 Completa il 10
+                </button>
+            </div>
+
+            <!-- Controlli Rapidi Maestra (Aiuto Visivo, Audio, Azzera) -->
+            <div class="flex items-center gap-2 order-2 lg:order-3">
+                <!-- Toggle Ten-Frame (Aiuto Visivo) -->
+                <button id="btn-toggle-tenframe" onclick="toggleTenFrame()" title="Mostra o nascondi la barra del 10" class="btn-3d px-3 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border-2 border-emerald-300 font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-[0_3px_0_#6ee7b7]">
+                    <span id="tenframe-icon">👁️</span>
+                    <span class="hidden sm:inline">Barra 10:</span>
+                    <span id="tenframe-status">ON</span>
+                </button>
+
+                <!-- Toggle Audio -->
+                <button id="btn-toggle-audio" onclick="toggleAudio()" title="Attiva o disattiva i suoni" class="btn-3d px-3 py-2 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 border-2 border-sky-300 font-bold text-sm sm:text-base shadow-[0_3px_0_#7dd3fc]">
+                    🔊
+                </button>
+
+                <!-- Pulsante Azzera / Nuovo turno -->
+                <button onclick="openResetModal()" title="Ricomincia da capo" class="btn-3d px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border-2 border-slate-300 font-bold text-xs sm:text-sm flex items-center gap-1 shadow-[0_3px_0_#cbd5e1]">
+                    🔄 <span class="hidden md:inline">Ricomincia</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTENUTO PRINCIPALE -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
+
+        <!-- COLONNA SINISTRA / CENTRALE: Area di Gioco (8 colonne su desktop) -->
+        <div class="lg:col-span-8 flex flex-col gap-4">
+
+            <!-- Barra Scelta Oggetti + Contatore Stelle (in modalità sfida) -->
+            <div class="bg-white rounded-3xl p-3 sm:px-5 sm:py-3 border-4 border-amber-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-sm sm:text-base font-bold text-slate-600 mr-1">Scegli oggetto:</span>
+                    <div id="theme-selector" class="flex gap-1.5 sm:gap-2">
+                        <!-- Generato da JS -->
+                    </div>
+                </div>
+
+                <!-- Badge Stelline vinte (visibile in modalità Sfida) -->
+                <div id="challenge-score-badge" class="hidden items-center gap-2 bg-amber-100 border-2 border-amber-300 px-3.5 py-1.5 rounded-2xl">
+                    <span class="text-xl">⭐</span>
+                    <span class="font-bold text-amber-900 text-base sm:text-lg">Stelle: <span id="stars-count">0</span></span>
+                </div>
+            </div>
+
+            <!-- TEN-FRAME / REGOLO DEL 10 (Aiuto visivo) -->
+            <div id="tenframe-container" class="bg-white rounded-3xl p-3 sm:p-4 border-4 border-emerald-200 shadow-sm transition-all">
+                <div class="flex items-center justify-between mb-2 px-1">
+                    <span class="text-xs sm:text-sm font-bold uppercase tracking-wider text-emerald-700">La Barra del 10 (10 posti in tutto)</span>
+                    <span id="tenframe-helper-text" class="text-xs sm:text-sm font-bold text-slate-500">Posti vuoti: 10</span>
+                </div>
+                <!-- Griglia 10 caselle (5x2 su mobile, 10x1 su schermi più grandi) -->
+                <div id="tenframe-grid" class="grid grid-cols-5 sm:grid-cols-10 gap-2 sm:gap-2.5 bg-slate-100 p-2.5 rounded-2xl border-2 border-slate-200">
+                    <!-- 10 celle generate da JS -->
+                </div>
+            </div>
+
+            <!-- I DUE CONTENITORI AFFIANCATI -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                
+                <!-- CONTENITORE 1 (ROSSO / CORALLO) -->
+                <div id="box-left-card" class="bg-rose-50 rounded-3xl p-4 border-4 border-rose-300 shadow-md flex flex-col justify-between relative">
+                    <!-- Intestazione Contenitore 1 -->
+                    <div class="flex items-center justify-between mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-4 h-4 rounded-full bg-rose-500 inline-block"></span>
+                            <h2 class="text-lg sm:text-xl font-bold text-rose-800">Cestino Rosso</h2>
+                        </div>
+                        <span id="lock-badge-left" class="hidden bg-rose-200 text-rose-800 text-xs font-bold px-2.5 py-1 rounded-full border border-rose-300">
+                            🔒 Fisso
+                        </span>
+                    </div>
+
+                    <!-- Area interna dove compaiono gli oggetti -->
+                    <div id="items-left" class="min-h-[150px] sm:min-h-[180px] bg-white/90 rounded-2xl border-2 border-dashed border-rose-300 p-3 flex flex-wrap content-start gap-2 sm:gap-2.5 transition-all">
+                        <!-- Oggetti inseriti qui -->
+                    </div>
+
+                    <!-- Controlli + e - grandi per LIM -->
+                    <div id="controls-left" class="mt-3 flex items-center justify-between gap-3">
+                        <button id="btn-minus-left" onclick="changeCount('left', -1)" class="btn-3d flex-1 py-2.5 sm:py-3 rounded-2xl bg-rose-200 hover:bg-rose-300 disabled:opacity-40 disabled:pointer-events-none text-rose-900 font-bold text-2xl sm:text-3xl border-2 border-rose-400 shadow-[0_4px_0_#fb7185]">
+                            −
+                        </button>
+                        <div class="w-14 sm:w-16 text-center">
+                            <span id="count-badge-left" class="text-3xl sm:text-4xl font-bold text-rose-600">0</span>
+                        </div>
+                        <button id="btn-plus-left" onclick="changeCount('left', 1)" class="btn-3d flex-1 py-2.5 sm:py-3 rounded-2xl bg-rose-500 hover:bg-rose-600 disabled:opacity-40 disabled:pointer-events-none text-white font-bold text-2xl sm:text-3xl border-2 border-rose-700 shadow-[0_4px_0_#be123c]">
+                            +
+                        </button>
+                    </div>
+                </div>
+
+                <!-- CONTENITORE 2 (BLU / AZZURRO) -->
+                <div id="box-right-card" class="bg-sky-50 rounded-3xl p-4 border-4 border-sky-300 shadow-md flex flex-col justify-between relative">
+                    <!-- Intestazione Contenitore 2 -->
+                    <div class="flex items-center justify-between mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-4 h-4 rounded-full bg-sky-500 inline-block"></span>
+                            <h2 class="text-lg sm:text-xl font-bold text-sky-800">Cestino Blu</h2>
+                        </div>
+                        <button onclick="clearRightBox()" class="text-xs font-bold text-sky-600 hover:text-sky-800 underline px-2 py-1">
+                            Svuota
+                        </button>
+                    </div>
+
+                    <!-- Area interna dove compaiono gli oggetti -->
+                    <div id="items-right" class="min-h-[150px] sm:min-h-[180px] bg-white/90 rounded-2xl border-2 border-dashed border-sky-300 p-3 flex flex-wrap content-start gap-2 sm:gap-2.5 transition-all">
+                        <!-- Oggetti inseriti qui -->
+                    </div>
+
+                    <!-- Controlli + e - grandi per LIM -->
+                    <div id="controls-right" class="mt-3 flex items-center justify-between gap-3">
+                        <button id="btn-minus-right" onclick="changeCount('right', -1)" class="btn-3d flex-1 py-2.5 sm:py-3 rounded-2xl bg-sky-200 hover:bg-sky-300 disabled:opacity-40 disabled:pointer-events-none text-sky-900 font-bold text-2xl sm:text-3xl border-2 border-sky-400 shadow-[0_4px_0_#38bdf8]">
+                            −
+                        </button>
+                        <div class="w-14 sm:w-16 text-center">
+                            <span id="count-badge-right" class="text-3xl sm:text-4xl font-bold text-sky-600">0</span>
+                        </div>
+                        <button id="btn-plus-right" onclick="changeCount('right', 1)" class="btn-3d flex-1 py-2.5 sm:py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 disabled:opacity-40 disabled:pointer-events-none text-white font-bold text-2xl sm:text-3xl border-2 border-sky-700 shadow-[0_4px_0_#0369a1]">
+                            +
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- ESPRESSIONE MATEMATICA DINAMICA + PULSANTE CONTROLLA -->
+            <div id="equation-bar" class="bg-white rounded-3xl p-4 sm:p-5 border-4 border-amber-300 shadow-md flex flex-col sm:flex-row items-center justify-between gap-4">
+                
+                <!-- Numeri colorati: [Rosso] + [Blu] = [Totale] -->
+                <div class="flex items-center justify-center gap-2 sm:gap-4 text-4xl sm:text-5xl font-bold">
+                    <span id="eq-left" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-rose-100 border-3 border-rose-400 text-rose-600 flex items-center justify-center shadow-inner">0</span>
+                    <span class="text-slate-400">+</span>
+                    <span id="eq-right" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-sky-100 border-3 border-sky-400 text-sky-600 flex items-center justify-center shadow-inner">0</span>
+                    <span class="text-slate-400">=</span>
+                    <span id="eq-total" class="w-20 h-16 sm:w-24 sm:h-20 rounded-2xl bg-amber-100 border-3 border-amber-400 text-amber-700 flex items-center justify-center shadow-inner transition-colors">0</span>
+                </div>
+
+                <!-- Pulsante Grande Controlla! -->
+                <button id="btn-check" onclick="checkAnswer()" class="btn-3d w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 hover:from-emerald-500 hover:to-emerald-700 text-white font-bold text-xl sm:text-2xl border-2 border-emerald-700 shadow-[0_5px_0_#047857] flex items-center justify-center gap-2">
+                    <span>✨ Controlla!</span>
+                </button>
+            </div>
+
+            <!-- AREA MESSAGGIO FEEDBACK PER IL BAMBINO -->
+            <div id="feedback-banner" class="hidden rounded-3xl p-4 border-4 text-center font-bold text-lg sm:text-xl transition-all shadow-sm">
+                <!-- Testo dinamico inserito da JS -->
+            </div>
+
+        </div>
+
+        <!-- COLONNA DESTRA: LA CASETTA DEGLI AMICI DEL 10 (4 colonne su desktop) -->
+        <aside class="lg:col-span-4 bg-white rounded-3xl p-4 sm:p-5 border-4 border-amber-300 shadow-md">
+            <!-- Tetto simbolico della Casetta del 10 -->
+            <div class="bg-gradient-to-r from-amber-400 via-orange-400 to-amber-400 rounded-2xl p-3 text-center text-white shadow-sm mb-3 border-2 border-amber-500">
+                <div class="text-xs uppercase tracking-widest font-bold opacity-90">La Casetta</div>
+                <h2 class="text-xl sm:text-2xl font-bold flex items-center justify-center gap-2">
+                    <span>🏠 Gli Amici del 10</span>
+                </h2>
+                <div class="mt-1 text-sm font-bold bg-white/25 rounded-full px-3 py-0.5 inline-block">
+                    Scoperti: <span id="discovered-count">0</span> / 11
+                </div>
+            </div>
+
+            <p class="text-xs sm:text-sm text-slate-500 text-center mb-3 font-medium">
+                Trova tutte le 11 coppie di numeri che insieme formano 10!
+            </p>
+
+            <!-- Lista delle 11 coppie (da 0+10 a 10+0) -->
+            <div id="friends-list" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2">
+                <!-- Generato dinamicamente da JS -->
+            </div>
+        </aside>
+
+    </main>
+
+    <!-- MODALE PERSONALIZZATO PER CONFERMA RESET (Nessun alert/confirm nativo) -->
+    <div id="reset-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 border-4 border-amber-300 shadow-2xl text-center">
+            <div class="text-5xl mb-3">🔄</div>
+            <h3 class="text-2xl font-bold text-slate-800 mb-2">Vuoi ricominciare da capo?</h3>
+            <p class="text-slate-600 mb-6 text-base">
+                I cestini si svuoteranno e la Casetta degli Amici del 10 tornerà pronta per un nuovo bambino!
+            </p>
+            <div class="flex gap-3 justify-center">
+                <button onclick="closeResetModal()" class="btn-3d flex-1 py-3 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-lg border-2 border-slate-300 shadow-[0_4px_0_#94a3b8]">
+                    Annulla
+                </button>
+                <button onclick="confirmReset()" class="btn-3d flex-1 py-3 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-lg border-2 border-rose-700 shadow-[0_4px_0_#be123c]">
+                    Sì, azzera!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * STATO DELL'APPLICAZIONE
+         */
+        const THEMES = [
+            { id: 'apple', emoji: '🍎', name: 'Mele' },
+            { id: 'star', emoji: '⭐', name: 'Stelline' },
+            { id: 'strawberry', emoji: '🍓', name: 'Fragole' },
+            { id: 'fish', emoji: '🐟', name: 'Pesciolini' },
+            { id: 'brick', emoji: '🧱', name: 'Mattoncini' }
+        ];
+
+        const MAX_PER_BOX = 10; // Permettiamo fino a 10 per cestino (così il bambino può anche sbagliare per eccesso e capire perché)
+
+        let state = {
+            mode: 'explore',          // 'explore' | 'challenge'
+            leftCount: 0,             // Oggetti nel contenitore rosso
+            rightCount: 0,            // Oggetti nel contenitore blu
+            currentTheme: THEMES[0],  // Tema selezionato
+            showTenFrame: true,       // Aiuto visivo attivo/disattivo
+            audioEnabled: true,       // Suoni attivi/disattivi
+            discoveredPairs: new Set(), // Coppie scoperte (es. "3+7")
+            starsWon: 0,              // Stelle vinte in modalità sfida
+            challengeTargetLeft: 0,   // Numero fisso a sinistra in modalità sfida
+            waitingNextChallenge: false // Stato dopo risposta corretta in sfida
+        };
+
+        /**
+         * SINTETIZZATORE AUDIO (Web Audio API - Nessun file esterno necessario)
+         */
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playSound(type) {
+            if (!state.audioEnabled) return;
+            try {
+                initAudio();
+                const now = audioCtx.currentTime;
+
+                if (type === 'add') {
+                    // Suono allegro ascendente (bolla/pop)
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(420, now);
+                    osc.frequency.exponentialRampToValueAtTime(680, now + 0.12);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.12);
+                } 
+                else if (type === 'remove') {
+                    // Suono discendente morbido
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(480, now);
+                    osc.frequency.exponentialRampToValueAtTime(280, now + 0.12);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.12);
+                } 
+                else if (type === 'success') {
+                    // Fanfara allegra Do - Mi - Sol - Do alto
+                    const notes = [523.25, 659.25, 783.99, 1046.50];
+                    notes.forEach((freq, idx) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'triangle';
+                        const startTime = now + idx * 0.11;
+                        const duration = idx === 3 ? 0.45 : 0.18;
+                        osc.frequency.setValueAtTime(freq, startTime);
+                        gain.gain.setValueAtTime(0.25, startTime);
+                        gain.gain.exponentialRampToValueAtTime(0.01, startTime + duration);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(startTime);
+                        osc.stop(startTime + duration);
+                    });
+                } 
+                else if (type === 'gentle_error') {
+                    // Suono dolce di incoraggiamento (non punitivo)
+                    const notes = [392.00, 349.23]; // Sol -> Fa morbido
+                    notes.forEach((freq, idx) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'sine';
+                        const startTime = now + idx * 0.16;
+                        osc.frequency.setValueAtTime(freq, startTime);
+                        gain.gain.setValueAtTime(0.2, startTime);
+                        gain.gain.exponentialRampToValueAtTime(0.01, startTime + 0.22);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(startTime);
+                        osc.stop(startTime + 0.22);
+                    });
+                }
+            } catch (e) {
+                console.warn('Audio non disponibile:', e);
+            }
+        }
+
+        /**
+         * INIZIALIZZAZIONE INTERFACCIA
+         */
+        function initApp() {
+            renderThemeSelector();
+            renderTenFrameStructure();
+            renderFriendsList();
+            updateUI();
+        }
+
+        // Genera i pulsanti per scegliere l'oggetto (mele, stelline, ecc.)
+        function renderThemeSelector() {
+            const container = document.getElementById('theme-selector');
+            container.innerHTML = '';
+            THEMES.forEach(theme => {
+                const isSelected = theme.id === state.currentTheme.id;
+                const btn = document.createElement('button');
+                btn.onclick = () => selectTheme(theme);
+                btn.title = theme.name;
+                btn.className = `btn-3d w-11 h-11 sm:w-12 sm:h-12 rounded-2xl text-2xl sm:text-3xl flex items-center justify-center border-2 transition-all ${
+                    isSelected 
+                    ? 'bg-amber-300 border-amber-500 shadow-[0_3px_0_#d97706] scale-105' 
+                    : 'bg-slate-100 border-slate-200 hover:bg-amber-100 shadow-[0_3px_0_#cbd5e1]'
+                }`;
+                btn.textContent = theme.emoji;
+                container.appendChild(btn);
+            });
+        }
+
+        function selectTheme(theme) {
+            state.currentTheme = theme;
+            playSound('add');
+            renderThemeSelector();
+            updateUI();
+        }
+
+        // Crea le 10 celle del Ten-Frame
+        function renderTenFrameStructure() {
+            const grid = document.getElementById('tenframe-grid');
+            grid.innerHTML = '';
+            for (let i = 0; i < 10; i++) {
+                const cell = document.createElement('div');
+                cell.id = `tf-cell-${i}`;
+                cell.className = 'aspect-square rounded-xl bg-white border-2 border-slate-300 flex items-center justify-center text-lg sm:text-2xl font-bold text-slate-300 transition-all duration-200';
+                cell.textContent = i + 1;
+                grid.appendChild(cell);
+            }
+        }
+
+        // Crea le 11 righe/schede della Casetta degli Amici del 10
+        function renderFriendsList() {
+            const list = document.getElementById('friends-list');
+            list.innerHTML = '';
+
+            for (let a = 0; a <= 10; a++) {
+                const b = 10 - a;
+                const key = `${a}+${b}`;
+                const isDiscovered = state.discoveredPairs.has(key);
+
+                const card = document.createElement('div');
+                card.id = `friend-card-${a}-${b}`;
+                
+                if (isDiscovered) {
+                    card.className = 'bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-2 sm:p-2.5 flex items-center justify-between shadow-xs transition-all';
+                    card.innerHTML = `
+                        <div class="flex items-center gap-1.5 font-bold text-lg sm:text-xl">
+                            <span class="text-rose-600">${a}</span>
+                            <span class="text-slate-400 text-sm">+</span>
+                            <span class="text-sky-600">${b}</span>
+                            <span class="text-slate-400 text-sm">=</span>
+                            <span class="text-emerald-700">10</span>
+                        </div>
+                        <span class="text-lg">🌟</span>
+                    `;
+                } else {
+                    card.className = 'bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl p-2 sm:p-2.5 flex items-center justify-between opacity-70';
+                    card.innerHTML = `
+                        <div class="flex items-center gap-1.5 font-bold text-lg sm:text-xl text-slate-400">
+                            <span>?</span>
+                            <span class="text-sm">+</span>
+                            <span>?</span>
+                            <span class="text-sm">=</span>
+                            <span>10</span>
+                        </div>
+                        <span class="text-sm text-slate-300">🔒</span>
+                    `;
+                }
+                list.appendChild(card);
+            }
+
+            document.getElementById('discovered-count').textContent = state.discoveredPairs.size;
+        }
+
+        /**
+         * LOGICA DI MANIPOLAZIONE OGGETTI NEI CONTENITORI
+         */
+        function changeCount(side, delta) {
+            if (state.waitingNextChallenge) return;
+
+            // In modalità Sfida, il contenitore sinistro è bloccato
+            if (state.mode === 'challenge' && side === 'left') return;
+
+            hideFeedback();
+
+            if (side === 'left') {
+                const next = state.leftCount + delta;
+                if (next >= 0 && next <= MAX_PER_BOX) {
+                    state.leftCount = next;
+                    playSound(delta > 0 ? 'add' : 'remove');
+                }
+            } else {
+                const next = state.rightCount + delta;
+                if (next >= 0 && next <= MAX_PER_BOX) {
+                    state.rightCount = next;
+                    playSound(delta > 0 ? 'add' : 'remove');
+                }
+            }
+
+            updateUI();
+        }
+
+        function clearRightBox() {
+            if (state.waitingNextChallenge) return;
+            if (state.rightCount > 0) {
+                state.rightCount = 0;
+                playSound('remove');
+                hideFeedback();
+                updateUI();
+            }
+        }
+
+        /**
+         * AGGIORNAMENTO COMPLETO DELLA UI
+         */
+        function updateUI() {
+            const total = state.leftCount + state.rightCount;
+
+            // 1. Aggiorna Contenitore Sinistro (Rosso)
+            renderBoxItems('items-left', state.leftCount, 'left');
+            document.getElementById('count-badge-left').textContent = state.leftCount;
+            document.getElementById('btn-minus-left').disabled = (state.leftCount <= 0 || state.mode === 'challenge');
+            document.getElementById('btn-plus-left').disabled = (state.leftCount >= MAX_PER_BOX || state.mode === 'challenge');
+
+            // 2. Aggiorna Contenitore Destro (Blu)
+            renderBoxItems('items-right', state.rightCount, 'right');
+            document.getElementById('count-badge-right').textContent = state.rightCount;
+            document.getElementById('btn-minus-right').disabled = (state.rightCount <= 0 || state.waitingNextChallenge);
+            document.getElementById('btn-plus-right').disabled = (state.rightCount >= MAX_PER_BOX || state.waitingNextChallenge);
+
+            // 3. Aggiorna Espressione Matematica
+            document.getElementById('eq-left').textContent = state.leftCount;
+            document.getElementById('eq-right').textContent = state.rightCount;
+            const eqTotalEl = document.getElementById('eq-total');
+            eqTotalEl.textContent = total;
+
+            // Colore dinamico del totale per dare un indizio visivo immediato
+            if (total === 10) {
+                eqTotalEl.className = 'w-20 h-16 sm:w-24 sm:h-20 rounded-2xl bg-emerald-100 border-3 border-emerald-500 text-emerald-700 flex items-center justify-center shadow-inner transition-colors';
+            } else if (total > 10) {
+                eqTotalEl.className = 'w-20 h-16 sm:w-24 sm:h-20 rounded-2xl bg-orange-100 border-3 border-orange-400 text-orange-700 flex items-center justify-center shadow-inner transition-colors';
+            } else {
+                eqTotalEl.className = 'w-20 h-16 sm:w-24 sm:h-20 rounded-2xl bg-amber-100 border-3 border-amber-400 text-amber-700 flex items-center justify-center shadow-inner transition-colors';
+            }
+
+            // 4. Aggiorna Ten-Frame (Barra del 10)
+            updateTenFrame(total);
+        }
+
+        // Disegna gli oggetti cliccabili dentro ciascun cestino
+        function renderBoxItems(containerId, count, side) {
+            const container = document.getElementById(containerId);
+            const currentChildrenCount = container.children.length;
+            const isLocked = (state.mode === 'challenge' && side === 'left');
+
+            // Se cambia il tema o diminuisce il numero, ricostruiamo in modo pulito
+            container.innerHTML = '';
+            for (let i = 0; i < count; i++) {
+                const itemBtn = document.createElement('button');
+                itemBtn.type = 'button';
+                itemBtn.textContent = state.currentTheme.emoji;
+                
+                // Solo l'ultimo oggetto aggiunto fa l'animazione popIn se stiamo aggiungendo
+                const animateClass = (i >= currentChildrenCount) ? 'item-pop' : '';
+                
+                if (isLocked) {
+                    itemBtn.className = `w-11 h-11 sm:w-13 sm:h-13 rounded-2xl bg-rose-100/80 border-2 border-rose-200 flex items-center justify-center text-2xl sm:text-3xl cursor-default ${animateClass}`;
+                    itemBtn.title = 'Oggetto fisso della sfida';
+                } else {
+                    const hoverBorder = side === 'left' ? 'hover:border-rose-400 hover:bg-rose-50' : 'hover:border-sky-400 hover:bg-sky-50';
+                    itemBtn.className = `w-11 h-11 sm:w-13 sm:h-13 rounded-2xl bg-slate-50 border-2 border-slate-200 ${hoverBorder} flex items-center justify-center text-2xl sm:text-3xl cursor-pointer transition-transform active:scale-90 ${animateClass}`;
+                    itemBtn.title = 'Tocca per togliere';
+                    itemBtn.onclick = () => changeCount(side, -1);
+                }
+                container.appendChild(itemBtn);
+            }
+        }
+
+        // Aggiorna le 10 caselle colorate del Ten-Frame
+        function updateTenFrame(total) {
+            for (let i = 0; i < 10; i++) {
+                const cell = document.getElementById(`tf-cell-${i}`);
+                if (i < state.leftCount) {
+                    // Occupato dal contenitore Rosso
+                    cell.className = 'aspect-square rounded-xl bg-rose-500 border-2 border-rose-600 flex items-center justify-center text-xl sm:text-2xl shadow-xs transition-all duration-200';
+                    cell.textContent = state.currentTheme.emoji;
+                } else if (i < state.leftCount + state.rightCount) {
+                    // Occupato dal contenitore Blu
+                    cell.className = 'aspect-square rounded-xl bg-sky-500 border-2 border-sky-600 flex items-center justify-center text-xl sm:text-2xl shadow-xs transition-all duration-200';
+                    cell.textContent = state.currentTheme.emoji;
+                } else {
+                    // Posto vuoto
+                    cell.className = 'aspect-square rounded-xl bg-white border-2 border-slate-300 flex items-center justify-center text-base sm:text-xl font-bold text-slate-300 transition-all duration-200';
+                    cell.textContent = i + 1;
+                }
+            }
+
+            const helperText = document.getElementById('tenframe-helper-text');
+            if (total < 10) {
+                const missing = 10 - total;
+                helperText.textContent = missing === 1 ? 'Manca ancora 1 posto!' : `Posti vuoti: ${missing}`;
+                helperText.className = 'text-xs sm:text-sm font-bold text-slate-500';
+            } else if (total === 10) {
+                helperText.textContent = 'Barra completa! Sono 10!';
+                helperText.className = 'text-xs sm:text-sm font-bold text-emerald-600';
+            } else {
+                const extra = total - 10;
+                helperText.textContent = extra === 1 ? 'Attenzione: 1 oggetto in più di 10!' : `Attenzione: ${extra} oggetti in più di 10!`;
+                helperText.className = 'text-xs sm:text-sm font-bold text-orange-600';
+            }
+        }
+
+        /**
+         * VERIFICA DELLA RISPOSTA (Pulsante "Controlla!")
+         */
+        function checkAnswer() {
+            // Se siamo in modalità Sfida e abbiamo già indovinato, il pulsante funge da "Prossima Sfida"
+            if (state.mode === 'challenge' && state.waitingNextChallenge) {
+                startNewChallengeRound();
+                return;
+            }
+
+            const total = state.leftCount + state.rightCount;
+            const eqBar = document.getElementById('equation-bar');
+
+            if (total === 10) {
+                // VITTORIA!
+                playSound('success');
+                launchConfetti();
+
+                const pairKey = `${state.leftCount}+${state.rightCount}`;
+                const isNewDiscovery = !state.discoveredPairs.has(pairKey);
+                state.discoveredPairs.add(pairKey);
+                renderFriendsList();
+
+                // Evidenzia la scheda appena scoperta nella casetta
+                const discoveredCard = document.getElementById(`friend-card-${state.leftCount}-${state.rightCount}`);
+                if (discoveredCard) {
+                    discoveredCard.classList.add('celebrate-pulse', 'ring-4', 'ring-amber-300');
+                }
+
+                if (state.mode === 'explore') {
+                    if (state.discoveredPairs.size === 11) {
+                        showFeedback(
+                            '🏆 INCREDIBILE! Hai scoperto TUTTI gli 11 Amici del 10! Sei un campione di matematica!',
+                            'success'
+                        );
+                    } else if (isNewDiscovery) {
+                        showFeedback(
+                            `🎉 Bravissimo! ${state.leftCount} + ${state.rightCount} = 10! Hai sbloccato un nuovo Amico del 10!`,
+                            'success'
+                        );
+                    } else {
+                        showFeedback(
+                            `🌟 Ottimo! ${state.leftCount} + ${state.rightCount} fa proprio 10! Prova a cercare una coppia nuova nella casetta!`,
+                            'success'
+                        );
+                    }
+                } else {
+                    // Modalità Sfida
+                    state.starsWon++;
+                    document.getElementById('stars-count').textContent = state.starsWon;
+                    state.waitingNextChallenge = true;
+
+                    const btnCheck = document.getElementById('btn-check');
+                    btnCheck.innerHTML = '<span>➡️ Prossima Sfida!</span>';
+                    btnCheck.className = 'btn-3d w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white font-bold text-xl sm:text-2xl border-2 border-orange-600 shadow-[0_5px_0_#c2410c] flex items-center justify-center gap-2';
+
+                    showFeedback(
+                        `⭐ Fantastico! ${state.leftCount} e ${state.rightCount} sono Amici del 10! Hai vinto una stellina!`,
+                        'success'
+                    );
+                    updateUI();
+                }
+
+            } else if (total < 10) {
+                // MANCA QUALCOSA
+                playSound('gentle_error');
+                eqBar.classList.remove('shake');
+                void eqBar.offsetWidth; // trigger reflow
+                eqBar.classList.add('shake');
+
+                const missing = 10 - total;
+                const msg = missing === 1
+                    ? `🤔 Quasi! In tutto sono ${total}. Ne manca ancora 1 per arrivare a 10!`
+                    : `🤔 Quasi! In tutto sono ${total}. Ne mancano ancora ${missing} per arrivare a 10!`;
+                showFeedback(msg, 'warning');
+            } else {
+                // TROPPI OGGETTI (> 10)
+                playSound('gentle_error');
+                eqBar.classList.remove('shake');
+                void eqBar.offsetWidth;
+                eqBar.classList.add('shake');
+
+                const extra = total - 10;
+                const msg = extra === 1
+                    ? `😅 Ops! Sono ${total}, c'è 1 oggetto di troppo! Togli 1 oggetto per fare 10.`
+                    : `😅 Ops! Sono ${total}, sono troppi! Togli ${extra} oggetti per arrivare a 10.`;
+                showFeedback(msg, 'warning');
+            }
+        }
+
+        function showFeedback(text, type) {
+            const banner = document.getElementById('feedback-banner');
+            banner.classList.remove('hidden');
+            banner.textContent = text;
+
+            if (type === 'success') {
+                banner.className = 'rounded-3xl p-4 border-4 border-emerald-400 bg-emerald-50 text-emerald-800 text-center font-bold text-lg sm:text-xl shadow-sm celebrate-pulse';
+            } else {
+                banner.className = 'rounded-3xl p-4 border-4 border-amber-400 bg-amber-50 text-amber-900 text-center font-bold text-lg sm:text-xl shadow-sm';
+            }
+        }
+
+        function hideFeedback() {
+            const banner = document.getElementById('feedback-banner');
+            banner.classList.add('hidden');
+        }
+
+        /**
+         * CAMBIO MODALITÀ DI GIOCO
+         */
+        function setMode(newMode) {
+            state.mode = newMode;
+            state.waitingNextChallenge = false;
+            hideFeedback();
+            playSound('add');
+
+            const btnExplore = document.getElementById('btn-mode-explore');
+            const btnChallenge = document.getElementById('btn-mode-challenge');
+            const scoreBadge = document.getElementById('challenge-score-badge');
+            const lockBadge = document.getElementById('lock-badge-left');
+            const btnCheck = document.getElementById('btn-check');
+
+            // Ripristina testo pulsante Controlla
+            btnCheck.innerHTML = '<span>✨ Controlla!</span>';
+            btnCheck.className = 'btn-3d w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 hover:from-emerald-500 hover:to-emerald-700 text-white font-bold text-xl sm:text-2xl border-2 border-emerald-700 shadow-[0_5px_0_#047857] flex items-center justify-center gap-2';
+
+            if (newMode === 'explore') {
+                btnExplore.className = 'flex-1 lg:flex-initial px-3 sm:px-4 py-2 rounded-xl font-bold text-sm sm:text-base transition-all bg-amber-500 text-white shadow';
+                btnChallenge.className = 'flex-1 lg:flex-initial px-3 sm:px-4 py-2 rounded-xl font-bold text-sm sm:text-base transition-all text-amber-900 hover:bg-amber-200/60';
+                scoreBadge.classList.add('hidden');
+                scoreBadge.classList.remove('flex');
+                lockBadge.classList.add('hidden');
+
+                state.leftCount = 0;
+                state.rightCount = 0;
+                updateUI();
+            } else {
+                btnChallenge.className = 'flex-1 lg:flex-initial px-3 sm:px-4 py-2 rounded-xl font-bold text-sm sm:text-base transition-all bg-amber-500 text-white shadow';
+                btnExplore.className = 'flex-1 lg:flex-initial px-3 sm:px-4 py-2 rounded-xl font-bold text-sm sm:text-base transition-all text-amber-900 hover:bg-amber-200/60';
+                scoreBadge.classList.remove('hidden');
+                scoreBadge.classList.add('flex');
+                lockBadge.classList.remove('hidden');
+
+                startNewChallengeRound();
+            }
+        }
+
+        function startNewChallengeRound() {
+            state.waitingNextChallenge = false;
+            hideFeedback();
+
+            // Genera un numero casuale da 0 a 10 diverso dal precedente
+            let nextLeft;
+            do {
+                nextLeft = Math.floor(Math.random() * 11);
+            } while (nextLeft === state.leftCount);
+
+            state.leftCount = nextLeft;
+            state.rightCount = 0;
+
+            const btnCheck = document.getElementById('btn-check');
+            btnCheck.innerHTML = '<span>✨ Controlla!</span>';
+            btnCheck.className = 'btn-3d w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 hover:from-emerald-500 hover:to-emerald-700 text-white font-bold text-xl sm:text-2xl border-2 border-emerald-700 shadow-[0_5px_0_#047857] flex items-center justify-center gap-2';
+
+            updateUI();
+        }
+
+        /**
+         * CONTROLLI MAESTRA (Toggle Barra 10, Audio, Reset)
+         */
+        function toggleTenFrame() {
+            state.showTenFrame = !state.showTenFrame;
+            const container = document.getElementById('tenframe-container');
+            const statusText = document.getElementById('tenframe-status');
+            const icon = document.getElementById('tenframe-icon');
+
+            if (state.showTenFrame) {
+                container.classList.remove('hidden');
+                statusText.textContent = 'ON';
+                icon.textContent = '👁️';
+            } else {
+                container.classList.add('hidden');
+                statusText.textContent = 'OFF';
+                icon.textContent = '🙈';
+            }
+            playSound('add');
+        }
+
+        function toggleAudio() {
+            state.audioEnabled = !state.audioEnabled;
+            const btn = document.getElementById('btn-toggle-audio');
+            btn.textContent = state.audioEnabled ? '🔊' : '🔇';
+            if (state.audioEnabled) playSound('add');
+        }
+
+        function openResetModal() {
+            const modal = document.getElementById('reset-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeResetModal() {
+            const modal = document.getElementById('reset-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmReset() {
+            closeResetModal();
+            state.discoveredPairs.clear();
+            state.starsWon = 0;
+            state.waitingNextChallenge = false;
+            document.getElementById('stars-count').textContent = '0';
+            hideFeedback();
+            renderFriendsList();
+
+            if (state.mode === 'challenge') {
+                startNewChallengeRound();
+            } else {
+                state.leftCount = 0;
+                state.rightCount = 0;
+                updateUI();
+            }
+            playSound('remove');
+        }
+
+        /**
+         * ANIMAZIONE CORIANDOLI CELEBRATIVI (Canvas leggero)
+         */
+        const canvas = document.getElementById('confetti-canvas');
+        const ctx = canvas.getContext('2d');
+        let confettiParticles = [];
+        let confettiAnimationId = null;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function launchConfetti() {
+            const colors = ['#F43F5E', '#0EA5E9', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899'];
+            confettiParticles = [];
+
+            for (let i = 0; i < 90; i++) {
+                confettiParticles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height - canvas.height,
+                    w: Math.random() * 12 + 6,
+                    h: Math.random() * 8 + 4,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    speedY: Math.random() * 4 + 3,
+                    speedX: Math.random() * 4 - 2,
+                    rotation: Math.random() * 360,
+                    rotationSpeed: Math.random() * 10 - 5
+                });
+            }
+
+            if (confettiAnimationId) cancelAnimationFrame(confettiAnimationId);
+            animateConfetti();
+        }
+
+        function animateConfetti() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            let activeCount = 0;
+
+            confettiParticles.forEach(p => {
+                p.y += p.speedY;
+                p.x += p.speedX;
+                p.rotation += p.rotationSpeed;
+
+                if (p.y < canvas.height + 20) {
+                    activeCount++;
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate((p.rotation * Math.PI) / 180);
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                    ctx.restore();
+                }
+            });
+
+            if (activeCount > 0) {
+                confettiAnimationId = requestAnimationFrame(animateConfetti);
+            } else {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+
+        // Avvio all'apertura della pagina
+        window.onload = initApp;
+    </script>
+</body>
+</html>
